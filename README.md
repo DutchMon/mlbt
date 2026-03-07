@@ -26,7 +26,9 @@ Check scores, standings, and stats. Even watch a live game using Gameday!
     - [Standings](#standings)
     - [Date Picker](#date-picker)
     - [Help](#help)
+- [Media Playback](#media-playback)
 - [Config](#config)
+- [Roadmap](#roadmap)
 - [Shout out](#shout-out)
 - [Copyright Notice](#copyright-notice)
 - [License](#license)
@@ -305,6 +307,31 @@ Press `?` from any tab to open the help page.
 | `Esc`     | close help box |
 | `"`       | display logs   |
 
+## Media Playback
+
+`mlbt` can launch external media playback commands from the Scoreboard tab:
+
+- `v` launches TV playback.
+- `r` launches radio playback.
+
+The launcher is command-template based via config (`tv_launch_command` and
+`radio_launch_command`). This allows integration with existing tools such as
+`mlbv` without hard-coding provider-specific auth or playback logic in `mlbt`.
+
+For example:
+
+```toml
+tv_launch_command = "mlbv -t {team}"
+radio_launch_command = "mlbv -t {team} --radio"
+```
+
+Template variables:
+
+- `{team}`: currently selected team side in Scoreboard (`h`/`a`).
+- `{home}`: home team abbreviation.
+- `{away}`: away team abbreviation.
+- `{game_id}`: selected MLB game id.
+
 ## Config
 
 You can configure the TUI with the toml file located at your users' home
@@ -349,6 +376,18 @@ log_level = "error"
 tv_launch_command = "mlbv -t {team}"
 radio_launch_command = "mlbv -t {team} --radio"
 ```
+
+## Roadmap
+
+Current media launch support is intentionally integration-first (`mlbv` command
+delegation). A possible next phase is native streaming in `mlbt`:
+
+1. Port MLB auth/session handling to Rust (token lifecycle and refresh).
+2. Implement content/feed discovery in `mlbt-api` (TV/Radio media ids).
+3. Resolve playback URLs directly in Rust.
+4. Add built-in player backends (for example `mpv` or `streamlink`) behind a
+   stable interface.
+5. Keep command-template launch as a fallback for custom environments.
 
 ## Shout out
 
