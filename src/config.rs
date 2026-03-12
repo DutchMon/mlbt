@@ -45,6 +45,22 @@ pub struct ConfigFile {
     /// Optional shell command to launch a radio stream for the selected game.
     /// Supported templates: {team}, {home}, {away}, {game_id}
     pub radio_launch_command: Option<String>,
+    /// Optional MLB.tv username for native playback.
+    pub mlb_username: Option<String>,
+    /// Optional MLB.tv password for native playback.
+    pub mlb_password: Option<String>,
+    /// Optional media player command for native playback via streamlink.
+    pub media_player: Option<String>,
+    /// Optional media player command for native radio playback.
+    pub radio_player: Option<String>,
+    /// Optional streamlink executable path.
+    pub streamlink_command: Option<String>,
+    /// Preferred stream quality for native playback.
+    pub stream_resolution: Option<String>,
+    /// Optional comma-separated extra streamlink args.
+    pub streamlink_extra_args: Option<String>,
+    /// Optional hls audio selection passed to streamlink.
+    pub streamlink_hls_audio_select: Option<String>,
 }
 
 impl Default for ConfigFile {
@@ -55,6 +71,14 @@ impl Default for ConfigFile {
             log_level: None,
             tv_launch_command: None,
             radio_launch_command: None,
+            mlb_username: None,
+            mlb_password: None,
+            media_player: None,
+            radio_player: None,
+            streamlink_command: None,
+            stream_resolution: None,
+            streamlink_extra_args: None,
+            streamlink_hls_audio_select: None,
         }
     }
 }
@@ -62,14 +86,58 @@ impl Default for ConfigFile {
 #[allow(clippy::from_over_into)]
 impl Into<AppSettings> for ConfigFile {
     fn into(self) -> AppSettings {
+        let favorite_team = self.validate_favorite_team();
+        let timezone = self.validate_timezone();
+        let timezone_abbreviation = self.get_timezone_abbreviation();
+        let log_level = self.validate_log_level();
+        let compat = MlbvCompatConfig::load();
+        let media_player = self
+            .media_player
+            .or(compat.video_player)
+            .filter(|value| !value.trim().is_empty())
+            .or_else(|| Some("mpv".to_string()));
+        let radio_player = self
+            .radio_player
+            .or(compat.audio_player)
+            .filter(|value| !value.trim().is_empty())
+            .or_else(|| media_player.clone());
+
         AppSettings {
-            favorite_team: self.validate_favorite_team(),
+            favorite_team,
             full_screen: false,
-            timezone: self.validate_timezone(),
-            timezone_abbreviation: self.get_timezone_abbreviation(),
-            log_level: self.validate_log_level(),
+            timezone,
+            timezone_abbreviation,
+            log_level,
             tv_launch_command: self.tv_launch_command,
             radio_launch_command: self.radio_launch_command,
+            mlb_username: self
+                .mlb_username
+                .or(compat.username)
+                .filter(|value| !value.trim().is_empty()),
+            mlb_password: self
+                .mlb_password
+                .or(compat.password)
+                .filter(|value| !value.trim().is_empty()),
+            media_player,
+            radio_player,
+            streamlink_command: self
+                .streamlink_command
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| Some("streamlink".to_string())),
+            stream_resolution: self
+                .stream_resolution
+                .or(compat.resolution)
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| Some("720p_alt".to_string())),
+            streamlink_extra_args: self
+                .streamlink_extra_args
+                .or(compat.streamlink_extra_args)
+                .filter(|value| !value.trim().is_empty()),
+            streamlink_hls_audio_select: self
+                .streamlink_hls_audio_select
+                .or(compat.streamlink_hls_audio_select)
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| Some("*".to_string())),
         }
     }
 }
@@ -158,5 +226,54 @@ impl ConfigFile {
     fn load_config_file(path: &PathBuf) -> anyhow::Result<Self> {
         let contents = std::fs::read_to_string(path).context("could not read config file")?;
         toml::from_str(&contents).context("could not deserialize config file")
+    }
+}
+
+#[derive(Default)]
+struct MlbvCompatConfig {
+    username: Option<String>,
+    password: Option<String>,
+    video_player: Option<String>,
+    audio_player: Option<String>,
+    resolution: Option<String>,
+    streamlink_extra_args: Option<String>,
+    streamlink_hls_audio_select: Option<String>,
+}
+
+impl MlbvCompatConfig {
+    fn load() -> Self {
+        let Some(home_dir) = directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_path_buf()) else {
+            return Self::default();
+        };
+        let path = home_dir.join(".config").join("mlbv").join("config");
+        let Ok(contents) = std::fs::read_to_string(path) else {
+            return Self::default();
+        };
+
+        let mut compat = Self::default();
+        for raw_line in contents.lines() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let value = value.trim().to_string();
+            match key.trim() {
+                "username" => compat.username = Some(value),
+                "password" => compat.password = Some(value),
+                "video_player" => compat.video_player = Some(value),
+                "audio_player" => compat.audio_player = Some(value),
+                "resolution" => compat.resolution = Some(value),
+                "streamlink_extra_args" => compat.streamlink_extra_args = Some(value),
+                "streamlink_hls_audio_select" => {
+                    compat.streamlink_hls_audio_select = Some(value)
+                }
+                _ => {}
+            }
+        }
+
+        compat
     }
 }

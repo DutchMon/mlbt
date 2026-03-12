@@ -12,6 +12,14 @@ pub struct AppSettings {
     pub log_level: Option<LevelFilter>,
     pub tv_launch_command: Option<String>,
     pub radio_launch_command: Option<String>,
+    pub mlb_username: Option<String>,
+    pub mlb_password: Option<String>,
+    pub media_player: Option<String>,
+    pub radio_player: Option<String>,
+    pub streamlink_command: Option<String>,
+    pub stream_resolution: Option<String>,
+    pub streamlink_extra_args: Option<String>,
+    pub streamlink_hls_audio_select: Option<String>,
 }
 
 impl AppSettings {

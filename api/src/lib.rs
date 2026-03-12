@@ -1,6 +1,7 @@
 pub mod boxscore;
 pub mod client;
 pub mod live;
+pub mod media;
 pub mod plays;
 pub mod schedule;
 pub mod season;
